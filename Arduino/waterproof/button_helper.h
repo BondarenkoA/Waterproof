@@ -54,7 +54,8 @@ class TM1638_Button : public Button_Helper {
   private :
      TM1638* p_dysplay_module;
      
-     virtual char get_btn_state(){  return p_dysplay_module->getButtons() != Pin; };
+     // LOW - кнопка нажата (проверяем только свой бит, остальные кнопки не мешают)
+     virtual char get_btn_state(){  return ( p_dysplay_module->getButtons() & Pin ) ? LOW : HIGH; };
      
   public :
     TM1638_Button (TM1638* p_dysplay_module_in, uint8_t pin,uint16_t time_bounce_in = 50, uint16_t time_long_click_in = 1000) : Button_Helper(pin, time_bounce_in, time_long_click_in) {

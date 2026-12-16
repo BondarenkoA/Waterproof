@@ -47,7 +47,7 @@ typedef enum {
 
 //============= Конфигурация ============================
 #define POWER_DIVIDER     8.0311//коэффициент делителя напряжения для определения напряжения питания. r1/(r1+r2)
-#define WATER_THRESOLD    200 //чуствительность датчиков воды
+#define WATER_THRESOLD    600 //чуствительность датчиков воды
 #define BATTERY_THRESOLD  1230 //уровень напряжения считающийся питанием от сети
 #define BATTERY_LOW_THRESOLD  1190 //уровень напряжения считающийся низким, и приводящий к аварийному перекрытию кранов и т.д.
 #define MAX_SENSOR_VAL    1023
@@ -82,7 +82,7 @@ uint16_t g_beeper_freq = 1083;
 
 uint16_t g_loop_start_time = 0;
 uint16_t g_loop_time = 0;
-uint16_t g_water_alarm_start_time = 0;
+uint32_t g_water_alarm_start_time = 0;
  
 byte g_water_sensors_Phase = 0;
 
@@ -234,14 +234,6 @@ void determine_state(){
 void process(){
   SERIAL_PRINTLN("> process()");
 
-  if (g_state_WS != WS_DRY ){
-    digitalWrite(g_valve1_PIN, LOW);
-    digitalWrite(g_valve2_PIN, LOW);
-  }else{
-    digitalWrite(g_valve1_PIN, HIGH);
-    digitalWrite(g_valve2_PIN, HIGH);
-  };
-
   if (btn_sel_dysplay_mode.is_state(BTN_ON_CLICK) ){
       if (g_dysplay_mode == DYS_NONE)
         g_dysplay_mode = DYS_BAT;
@@ -268,14 +260,22 @@ void process(){
   if (btn_force_close.is_state(BTN_ON_PRESS) ) {
     led_force_close.blink(100, 400, 20);
     led_force_open.off();
-    
-    digitalWrite(g_valve1_PIN, LOW);
-    digitalWrite(g_valve2_PIN, LOW);
+
+    g_state_INP = INP_FORCE_CLOSE;
   }
   if (btn_force_open.is_state(BTN_ON_PRESS) ){
     led_force_close.off();
     led_force_open.blink(100, 400, 20);
-    
+
+    g_state_INP = INP_FORCE_OPEN;
+  }
+
+  // Краны: закрыты при воде или при принудительном закрытии, иначе открыты.
+  // Вода важнее принудительного открытия.
+  if (g_state_WS != WS_DRY || g_state_INP == INP_FORCE_CLOSE){
+    digitalWrite(g_valve1_PIN, LOW);
+    digitalWrite(g_valve2_PIN, LOW);
+  }else{
     digitalWrite(g_valve1_PIN, HIGH);
     digitalWrite(g_valve2_PIN, HIGH);
   }
@@ -372,15 +372,17 @@ int sensor_read(byte sensorNum){
 // int sensor_read_V2(byte sensorNum) Считывание датчика воды второй вариант
 //**************************************************************************************************
 int sensor_read_V2(byte sensorNum){
-  #define SAMPLES_COUNT 5 //количество считываний напряжения для усреднения
+  #define SAMPLES_COUNT 6 //количество считываний напряжения для усреднения
   int val = 0;
 
   digitalWrite(g_water_sensors_PhA_PIN, LOW);
   digitalWrite(g_water_sensors_PhB_PIN, HIGH);
     
+  delay(5);
+
   for(int i = 0; i < SAMPLES_COUNT; i++){
     val += MAX_SENSOR_VAL - analogRead(g_water_sensor_PIN[sensorNum-1]);
-    delay(1);
+    delay(10);
   }
 
   val = val / SAMPLES_COUNT;
